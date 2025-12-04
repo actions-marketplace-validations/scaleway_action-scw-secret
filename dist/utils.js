@@ -1,16 +1,4 @@
-"use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.getSecretValue = exports.extractAlias = exports.transformToValidEnvName = void 0;
-function transformToValidEnvName(secretName) {
+export function transformToValidEnvName(secretName) {
     // Leading digits are invalid
     if (secretName.match(/^[0-9]/)) {
         secretName = "_".concat(secretName);
@@ -18,28 +6,52 @@ function transformToValidEnvName(secretName) {
     // Remove invalid characters
     return secretName.replace(/[^a-zA-Z0-9_]/g, "_").toUpperCase();
 }
-exports.transformToValidEnvName = transformToValidEnvName;
-function extractAlias(input) {
+export function extractAlias(input) {
     const parsedInput = input.split(",");
+    let secretRef = input.trim();
+    let secretPath = "/";
+    let alias = transformToValidEnvName(secretRef);
+    let secretName = secretRef;
     if (parsedInput.length > 1) {
-        const alias = parsedInput[0].trim();
-        const secretName = parsedInput[1].trim();
+        alias = parsedInput[0].trim();
+        secretRef = parsedInput[1].trim();
+        secretName = secretRef;
         const validateEnvName = transformToValidEnvName(alias);
         if (alias !== validateEnvName) {
             throw new Error(`The alias '${alias}' is not a valid environment name. Please verify that it has uppercase letters, numbers, and underscore only.`);
         }
-        return [alias, secretName];
     }
-    return [transformToValidEnvName(input.trim()), input.trim()];
+    if (secretRef.startsWith("/")) {
+        [secretName, secretPath] = splitNameAndPath(secretRef);
+        if (parsedInput.length == 1) {
+            alias = transformToValidEnvName(secretName);
+        }
+    }
+    return [alias, { name: secretName, path: secretPath }];
 }
-exports.extractAlias = extractAlias;
-function getSecretValue(api, secretName) {
-    return __awaiter(this, void 0, void 0, function* () {
-        const secretResponse = yield api.accessSecretVersionByName({
-            secretName: secretName,
-            revision: "latest",
-        });
-        return secretResponse.data;
+export function splitNameAndPath(ref) {
+    let path = "/";
+    const sep = ref.lastIndexOf("/");
+    if (sep > 0) {
+        path = ref.substring(0, sep);
+    }
+    const name = ref.substring(sep + 1);
+    return [name, path];
+}
+export async function getSecretValue(api, secret) {
+    const secretList = await api.listSecrets({
+        name: secret.name,
+        path: secret.path,
+        page: 1,
+        pageSize: 1,
+        scheduledForDeletion: false,
     });
+    if (secretList.totalCount < 1) {
+        throw new Error(`No secret found with '${secret.name}' name and '${secret.path}' path`);
+    }
+    const secretResponse = await api.accessSecretVersion({
+        secretId: secretList.secrets[0].id,
+        revision: "latest_enabled",
+    });
+    return Buffer.from(secretResponse.data, "base64").toString("binary");
 }
-exports.getSecretValue = getSecretValue;

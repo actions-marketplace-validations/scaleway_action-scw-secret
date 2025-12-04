@@ -1,4 +1,4 @@
-# Scaleway Secret Manager get secrets action
+# Scaleway Secret Manager GitHub Action
 
 This action retrives secrets from Scaleway Secret Manager and inject them as environment variables.
 
@@ -7,6 +7,12 @@ This action retrives secrets from Scaleway Secret Manager and inject them as env
 ### `secrets-names`
 
 **Required** One or more secret names to retrieve.
+
+Format:
+
+- `secret-name`: Will fetch `secret-name` latest version and export its value to `SECRET_NAME`
+- `MY_ENV_VAR,secret-name`: Will fetch `secret-name` latest version and export its value to `MY_ENV_VAR`
+- `/my/secret`: Will fetch `secret` in the path `/my` with latest version and export its value to `SECRET`
 
 ### `access-key`
 
@@ -35,7 +41,7 @@ Scaleway default zone (default: fr-par-1).
 ## Example usage
 
 ```yaml
-uses: scaleway/action-scw-secret@v1
+uses: scaleway/action-scw-secret@v0
 with:
   secret-names: |
     my-secret

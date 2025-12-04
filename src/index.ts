@@ -1,6 +1,7 @@
 import * as core from "@actions/core";
 import "cross-fetch/polyfill";
-import { createClient, Secret } from "@scaleway/sdk";
+import { createClient } from "@scaleway/sdk-client";
+import { Secretv1beta1 } from "@scaleway/sdk-secret";
 import { extractAlias, getSecretValue } from "./utils";
 
 export async function run(): Promise<void> {
@@ -14,26 +15,24 @@ export async function run(): Promise<void> {
       defaultZone: core.getInput("default-zone"),
     });
 
-    const api = new Secret.v1alpha1.API(client);
+    const api = new Secretv1beta1.API(client);
 
     const secretConfigInputs: string[] = [
       ...new Set(core.getMultilineInput("secret-names")),
     ];
 
     for (let secretConf of secretConfigInputs) {
-      const [envName, secretName] = extractAlias(secretConf);
+      const [envName, secret] = extractAlias(secretConf);
 
       try {
-        const secretValue = await getSecretValue(api, secretName);
+        const secretValue = await getSecretValue(api, secret);
         core.setSecret(secretValue);
         core.debug(
-          `Injecting secret ${secretName} as environment variable '${envName}'.`
+          `Injecting secret ${secret} as environment variable '${envName}'.`,
         );
         core.exportVariable(envName, secretValue);
       } catch (error) {
-        core.setFailed(
-          `Failed to fetch secret: '${secretName}'. Error: ${error}.`
-        );
+        core.setFailed(`Failed to fetch secret: '${secret}'. Error: ${error}.`);
       }
     }
   } catch (error) {
