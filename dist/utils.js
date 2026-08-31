@@ -38,20 +38,12 @@ export function splitNameAndPath(ref) {
     const name = ref.substring(sep + 1);
     return [name, path];
 }
-export async function getSecretValue(api, secret) {
-    const secretList = await api.listSecrets({
-        name: secret.name,
-        path: secret.path,
-        page: 1,
-        pageSize: 1,
-        scheduledForDeletion: false,
-    });
-    if (secretList.totalCount < 1) {
-        throw new Error(`No secret found with '${secret.name}' name and '${secret.path}' path`);
-    }
-    const secretResponse = await api.accessSecretVersion({
-        secretId: secretList.secrets[0].id,
+export async function getSecretValue(api, secret, projectId) {
+    const secretResponse = await api.accessSecretVersionByPath({
+        secretName: secret.name,
+        secretPath: secret.path,
         revision: "latest_enabled",
+        projectId: projectId,
     });
     return Buffer.from(secretResponse.data, "base64").toString("binary");
 }
